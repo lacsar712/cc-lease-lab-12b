@@ -20,6 +20,21 @@
       <pre class="输出" id="互证详情"></pre>
     </section>
     <section class="卷">
+      <h2>换键影子（新键轨，只读归档，一律判非法）</h2>
+      <table>
+        <thead><tr><th>编号</th><th>时刻</th><th>租约号</th><th>原分片键</th><th>新分片键</th><th>来源</th><th>结果</th></tr></thead>
+        <tbody id="影子表"></tbody>
+      </table>
+      <p class="说明" id="影子说明">影子轨与原键轨读集合分叉，不合成一个对账口。</p>
+    </section>
+    <section class="卷">
+      <h2>原键绑定（原键轨，读租约主表）</h2>
+      <table>
+        <thead><tr><th>租约号</th><th>池键</th><th>绑定分片键</th></tr></thead>
+        <tbody id="绑定表"></tbody>
+      </table>
+    </section>
+    <section class="卷">
       <h2>历史报告</h2>
       <table>
         <thead><tr><th>报告号</th><th>时刻</th><th>结论</th><th>对齐</th><th>差异摘要</th></tr></thead>

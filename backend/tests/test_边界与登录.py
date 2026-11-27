@@ -42,3 +42,12 @@ def test_登录页文案(client):
 def test_错误密码(client):
     r = client.post("/api/登录", json={"账号": "admin", "密码": "wrong"})
     assert r.status_code == 401
+
+
+def test_租约单条路由可匹配(client):
+    # 回归：中文路径段 + 花括号参数曾被 Starlette 当字面量，导致单条路由 404。
+    client.post("/api/登录", json={"账号": "admin", "密码": "123456"})
+    r = client.get("/api/租约/ls-active-01")
+    assert r.status_code == 200
+    assert r.json()["租约号"] == "ls-active-01"
+    assert "分片键" in r.json()

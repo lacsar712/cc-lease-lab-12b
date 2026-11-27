@@ -1,0 +1,18 @@
+{
+  "说明": "复现用夹具：申领即绑死分片键，续约与回收必须携带同一分片键，换键一律拒绝",
+  "租约": [
+    {
+      "池键": "pool-compute",
+      "租户": "fixture-shard",
+      "分片键": "shard-fixture-alpha",
+      "租期分钟": 60,
+      "立即生效": true,
+      "租约号": "ls-shard-fixture"
+    }
+  ],
+  "换片续约复现": {
+    "合法心跳": {"租约号": "ls-shard-fixture", "分片键": "shard-fixture-alpha"},
+    "换键心跳应拒": {"租约号": "ls-shard-fixture", "分片键": "shard-fixture-beta"},
+    "缺键心跳应拒": {"租约号": "ls-shard-fixture"}
+  }
+}

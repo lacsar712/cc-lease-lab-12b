@@ -20,6 +20,7 @@
       <div class="表单行">
         <div class="项"><label>池键</label><select id="申领池"></select></div>
         <div class="项"><label>租户</label><input id="申领租户" value="team-demo"/></div>
+        <div class="项"><label>分片键<span class="说明">（申领即绑死，续约/回收须同键）</span></label><input id="申领分片" value="shard-demo"/></div>
         <div class="项"><label>租期分钟</label><input id="申领分钟" type="number" value="60"/></div>
         <div class="项"><label>立即生效</label><select id="申领立即"><option value="1">是</option><option value="0">否</option></select></div>
         <button class="按钮 琥珀" type="button" id="申领钮">申领</button>
@@ -39,11 +40,11 @@
         <button class="按钮" type="button" id="刷新钮">刷新</button>
       </div>
       <table>
-        <thead><tr><th>租约号</th><th>租户</th><th>池</th><th>状态</th><th>到期</th><th>操作</th></tr></thead>
+        <thead><tr><th>租约号</th><th>租户</th><th>池</th><th>分片键</th><th>状态</th><th>到期</th><th>操作</th></tr></thead>
         <tbody id="租约表"></tbody>
       </table>
     </section>
   </main>
   <script src="/js/pages/leases.js"></script>
 </body>
-</html>
+</html>

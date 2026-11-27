@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from app.db import 连接
-from app.services import 校验, 说明
+from app.services import 校验
 
 
 def 跑一次() -> dict:
@@ -33,14 +33,40 @@ def 跑一次() -> dict:
         ).fetchall()
         if 待生效过期:
             差异.append("待生效但已过期: " + ",".join(r["租约号"] for r in 待生效过期))
+
+        # 读集合分叉：原键轨读租约主表，新键轨只读切流册影子，两轨不合成一个对账口。
+        合法绑定租约 = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT 租约号, 池键, 分片键 FROM 租约 ORDER BY 租约号"
+            ).fetchall()
+        ]
+        换键影子明细 = [
+            dict(r)
+            for r in conn.execute(
+                """SELECT 编号, 时刻, 租约号, 原分片键, 新分片键, 来源, 结果
+                   FROM 旁路切流册 WHERE 类型='换键影子' ORDER BY 编号 DESC"""
+            ).fetchall()
+        ]
+        非法换键租约 = sorted({r["租约号"] for r in 换键影子明细})
+        if 换键影子明细:
+            差异.append(
+                "检测到换键影子（一律非法，不回刷主表）: "
+                + ",".join(
+                    f"{r['租约号']}[{r['原分片键']}→{r['新分片键']}]"
+                    for r in 换键影子明细
+                )
+            )
+
         对齐 = len(差异) == 0
         结论 = "租账互证通过" if 对齐 else "租账互证发现差异"
         摘要 = "；".join(差异) if 差异 else "资源池占用与租约台账一致"
         时刻 = 校验.此刻()
         conn.execute(
-            """INSERT INTO 互证报告(时刻,结论,差异摘要,租约总数,生效中数,待回收数,池已占合计,是否对齐)
-               VALUES (?,?,?,?,?,?,?,?)""",
-            (时刻, 结论, 摘要, 租约总数, 生效, 待回收, 池已占合计, 1 if 对齐 else 0),
+            """INSERT INTO 互证报告
+                   (时刻,结论,差异摘要,租约总数,生效中数,待回收数,池已占合计,换键影子数,是否对齐)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            (时刻, 结论, 摘要, 租约总数, 生效, 待回收, 池已占合计, len(换键影子明细), 1 if 对齐 else 0),
         )
         报告号 = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
         conn.execute(
@@ -48,18 +74,22 @@ def 跑一次() -> dict:
             (时刻, "跑租账互证", 摘要),
         )
         conn.commit()
-        明细 = {
+        return {
             "报告号": 报告号,
             "时刻": 时刻,
             "结论": 结论,
             "差异摘要": 摘要,
+            "差异明细": 差异,
             "是否全部对齐": 对齐,
             "租约总数": 租约总数,
             "生效中数": 生效,
             "待回收数": 待回收,
             "池已占合计": 池已占合计,
             "按租约计占用": 占用按租约,
+            "换键影子数": len(换键影子明细),
+            "非法换键租约": 非法换键租约,
+            "合法绑定租约": 合法绑定租约,
+            "换键影子明细": 换键影子明细,
         }
-        return 明细
     finally:
         conn.close()

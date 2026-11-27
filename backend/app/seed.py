@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS 租约 (
   租约号 TEXT PRIMARY KEY,
   池键 TEXT NOT NULL,
   租户 TEXT NOT NULL,
+  分片键 TEXT NOT NULL DEFAULT '',
   状态 TEXT NOT NULL DEFAULT '待生效',
   申领时 TEXT NOT NULL,
   生效时 TEXT NOT NULL DEFAULT '',
@@ -49,6 +50,7 @@ CREATE TABLE IF NOT EXISTS 回收匣 (
   租约号 TEXT NOT NULL,
   池键 TEXT NOT NULL,
   租户 TEXT NOT NULL,
+  分片键 TEXT NOT NULL DEFAULT '',
   原因 TEXT NOT NULL DEFAULT '到期未续',
   状态 TEXT NOT NULL DEFAULT '待回收',
   入匣时 TEXT NOT NULL,
@@ -65,7 +67,37 @@ CREATE TABLE IF NOT EXISTS 互证报告 (
   生效中数 INTEGER NOT NULL,
   待回收数 INTEGER NOT NULL,
   池已占合计 INTEGER NOT NULL,
+  换键影子数 INTEGER NOT NULL DEFAULT 0,
   是否对齐 INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS 旁路切流册 (
+  编号 INTEGER PRIMARY KEY AUTOINCREMENT,
+  时刻 TEXT NOT NULL,
+  租约号 TEXT NOT NULL,
+  类型 TEXT NOT NULL,
+  池键 TEXT NOT NULL DEFAULT '',
+  原分片键 TEXT NOT NULL DEFAULT '',
+  新分片键 TEXT NOT NULL DEFAULT '',
+  分片键 TEXT NOT NULL DEFAULT '',
+  指纹 TEXT NOT NULL DEFAULT '',
+  来源 TEXT NOT NULL DEFAULT '',
+  结果 TEXT NOT NULL,
+  详情 TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS 占坑册 (
+  租约号 TEXT PRIMARY KEY,
+  占坑时 TEXT NOT NULL,
+  持有方 TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS 争用册 (
+  编号 INTEGER PRIMARY KEY AUTOINCREMENT,
+  时刻 TEXT NOT NULL,
+  租约号 TEXT NOT NULL,
+  携带分片键 TEXT NOT NULL DEFAULT '',
+  绑定分片键 TEXT NOT NULL DEFAULT '',
+  来源 TEXT NOT NULL DEFAULT '',
+  结果 TEXT NOT NULL,
+  详情 TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS 操作留痕 (
   编号 INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -89,10 +121,28 @@ def _留痕(conn, 操作: str, 租约号: str = "", 池键: str = "", 详情: st
     )
 
 
+def _补列迁移(conn) -> None:
+    """旧库补分片列：CREATE TABLE IF NOT EXISTS 不会改动既有表。"""
+    既有列 = {
+        (表, r["name"])
+        for 表 in ("租约", "回收匣", "互证报告")
+        for r in conn.execute(f"PRAGMA table_info({表})").fetchall()
+    }
+    目标 = [
+        ("租约", "分片键", "TEXT NOT NULL DEFAULT ''"),
+        ("回收匣", "分片键", "TEXT NOT NULL DEFAULT ''"),
+        ("互证报告", "换键影子数", "INTEGER NOT NULL DEFAULT 0"),
+    ]
+    for 表, 列, 声明 in 目标:
+        if (表, 列) not in 既有列:
+            conn.execute(f"ALTER TABLE {表} ADD COLUMN {列} {声明}")
+
+
 def 初始化库() -> None:
     conn = 连接()
     try:
         conn.executescript(建表)
+        _补列迁移(conn)
         n = conn.execute("SELECT COUNT(*) FROM 用户").fetchone()[0]
         if n == 0:
             conn.execute(

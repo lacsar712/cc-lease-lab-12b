@@ -25,6 +25,7 @@ async function 刷新租约() {
       '<td>' + 租约台.安全文本(r.租约号) + '</td>' +
       '<td>' + 租约台.安全文本(r.租户) + '</td>' +
       '<td>' + 租约台.安全文本(r.池键) + '</td>' +
+      '<td>' + 租约台.安全文本(r.分片键 || '—') + '</td>' +
       '<td>' + 租约台.状态徽章(r.状态) + '</td>' +
       '<td>' + 租约台.安全文本(租约台.格式化时刻(r.到期时刻)) + '</td>' +
       '<td>' + act + '</td>';
@@ -40,14 +41,20 @@ async function 刷新租约() {
 
 document.getElementById('申领钮').onclick = async () => {
   const msg = document.getElementById('申领消息');
+  const 分片键 = document.getElementById('申领分片').value.trim();
+  if (!分片键) {
+    msg.textContent = '分片键不能为空：申领即绑死，后续续约与回收须带同一分片键';
+    return;
+  }
   try {
     const row = await 租约台.postJSON('/api/租约/申领', {
       池键: document.getElementById('申领池').value,
       租户: document.getElementById('申领租户').value,
+      分片键,
       租期分钟: Number(document.getElementById('申领分钟').value),
       立即生效: document.getElementById('申领立即').value === '1',
     });
-    msg.textContent = '已申领 ' + row.租约号 + ' 状态 ' + row.状态;
+    msg.textContent = '已申领 ' + row.租约号 + ' 绑定分片键 ' + row.分片键 + ' 状态 ' + row.状态;
     await 刷新租约();
   } catch (e) {
     msg.textContent = e.message;

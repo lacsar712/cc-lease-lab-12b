@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from app.db import 连接
+from app.modules import 租约分片
 from app.services import 校验, 说明
 
 
@@ -24,12 +24,26 @@ def _默认延长分钟() -> int:
 
 def 发心跳(body: dict) -> dict:
     租约号 = 校验.租约号(body.get("租约号"))
+    携带分片 = 校验.分片键(body.get("分片键"))
     模拟失败 = bool(body.get("模拟失败"))
-    conn = 连接()
-    try:
+    来源 = "续约心跳"
+
+    # 占坑册串行化：两路操作员同时碰同一租约，第二路在此排队或被拒。
+    with 租约分片.占坑(租约号, 来源) as conn:
         row = conn.execute("SELECT * FROM 租约 WHERE 租约号=?", (租约号,)).fetchone()
         if not row:
             raise ValueError("无此租约")
+        绑定分片 = row["分片键"]
+        if 绑定分片 and not 携带分片:
+            raise ValueError("缺少分片键，续约必须携带申领时绑定的分片键")
+        if not 租约分片.核验(conn, 租约号, 携带分片, 绑定分片, 来源):
+            # 换键影子与争用拒绝行已在核验中写入，先提交留痕再拒绝，主表不动。
+            conn.commit()
+            raise ValueError("分片键与申领绑定不一致，换键续约已拒绝")
+        if 携带分片:
+            租约分片.记争用(
+                conn, 租约号, 携带分片, 绑定分片, 来源, "成功", "原键核验通过"
+            )
         if row["状态"] not in ("生效中", "已续约", "待生效"):
             raise ValueError("当前状态不可心跳")
         if row["状态"] == "待生效":
@@ -57,11 +71,8 @@ def 发心跳(body: dict) -> dict:
             回报["状态"] = "已续约"
         else:
             回报["状态"] = row["状态"]
-        _留痕(conn, "心跳续约", 租约号, 结果)
-        conn.commit()
+        _留痕(conn, "心跳续约", 租约号, f"{结果}|分片键={携带分片 or '(空)'}")
         return 回报
-    finally:
-        conn.close()
 
 
 def 批量心跳(租约号列表: list[str]) -> list:
@@ -75,6 +86,8 @@ def 批量心跳(租约号列表: list[str]) -> list:
 
 
 def 最近失败次数(租约号: str, 窗口: int = 5) -> int:
+    from app.db import 连接
+
     conn = 连接()
     try:
         rows = conn.execute(

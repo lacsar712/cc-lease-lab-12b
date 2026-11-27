@@ -18,6 +18,7 @@
     <section class="卷">
       <div class="表单行">
         <div class="项"><label>租约号</label><select id="心跳租约"></select></div>
+        <div class="项"><label>分片键<span class="说明">（须与申领绑定一致，换键必拒）</span></label><input id="心跳分片" value=""/></div>
         <div class="项"><label>延长分钟</label><input id="延长分" type="number" value="30"/></div>
         <button class="按钮 琥珀" type="button" id="心跳钮">发送心跳</button>
         <button class="按钮 次" type="button" id="失败钮">模拟失败</button>
@@ -27,7 +28,7 @@
     <section class="卷">
       <h2>心跳流水</h2>
       <table>
-        <thead><tr><th>心跳号</th><th>租约号</th><th>时刻</th><th>结果</th><th>延迟ms</th></tr></thead>
+        <thead><tr><th>心跳号</th><th>租约号</th><th>绑定分片键</th><th>时刻</th><th>结果</th><th>延迟ms</th></tr></thead>
         <tbody id="心跳表"></tbody>
       </table>
     </section>

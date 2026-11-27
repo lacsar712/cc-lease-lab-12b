@@ -30,6 +30,15 @@ def 池键(值) -> str:
     return text
 
 
+def 分片键(值) -> str:
+    text = str(值 or "").strip()
+    if not text:
+        return ""
+    if not 键模式.match(text):
+        raise ValueError("分片键仅允许字母数字、短横线与点")
+    return text
+
+
 def 租约号(值) -> str:
     text = 非空("租约号", 值)
     if not 键模式.match(text):

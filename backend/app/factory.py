@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import seed
+from app.modules import 租约分片
 from app.services import 会话, 互证, 回收, 台账, 夹具, 租约, 续约, 说明, 资源
 
 _STATIC = Path(__file__).resolve().parent / "static"
@@ -132,9 +133,9 @@ def create_app() -> FastAPI:
     def api_租约列表(状态: str | None = None):
         return 说明.租约列表(状态)
 
-    @app.get("/api/租约/{租约号}")
-    def api_租约一条(租约号: str):
-        row = 说明.租约一条(租约号)
+    @app.get("/api/租约/{lease_id}")
+    def api_租约一条(lease_id: str):
+        row = 说明.租约一条(lease_id)
         if not row:
             return JSONResponse({"错误": "无此租约"}, status_code=404)
         return row
@@ -238,6 +239,15 @@ def create_app() -> FastAPI:
             return JSONResponse({"错误": name}, status_code=404)
         except ValueError as e:
             return JSONResponse({"错误": str(e)}, status_code=400)
+
+    @app.get("/api/分片台账")
+    def api_分片台账():
+        return {
+            "切流册": 租约分片.切流册列表(),
+            "争用册": 租约分片.争用册列表(),
+            "占坑册": 租约分片.占坑册列表(),
+            "分片统计": 租约分片.分片统计(),
+        }
 
     @app.get("/api/空桩")
     def api_空桩():
